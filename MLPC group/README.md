@@ -1,43 +1,49 @@
-# Flood Probability Prediction
+# Smart Grid Optimization with a Genetic Algorithm
 
-Individual coursework project. It predicts flood probability from 18 environmental and infrastructure factors, and compares Linear Regression with Random Forest in both scikit-learn and PySpark.
+Group coursework project. We used a genetic algorithm (GA) to split hourly energy demand across solar, wind and hydro sources for 10 grid nodes over 24 hours. We ran the GA serially and in parallel, and compared both with a simple greedy method.
 
-## Data
+## Dataset
 
-- `train_flood.csv`, 1,117,957 rows. The file is not included in this repository.
-- 18 input features, such as monsoon intensity, drainage, deforestation, urbanization and dam quality
-- Target: `FloodProbability`
+`MLPC group/Dataset/smart_grid_dataset_full.csv`: 240 rows (10 nodes x 24 hours) with demand, source availability, cost per kWh, distance and loss factor.
 
 ## Method
 
-1. Dropped the ID, engineered statistics and other unused columns
-2. Checked for missing values (none in the columns used)
-3. Removed rows with outliers using the IQR rule, leaving 667,079 rows
-4. Explored the data with box plots, a histogram and a correlation heatmap
-5. Trained on 80% of the data and tested on 20%
+- **Chromosome:** each node's share of solar, wind and hydro
+- **Fitness:** energy cost + losses + a penalty for exceeding a source's availability (lower is better)
+- **Operators:** tournament selection, blend crossover, random mutation
+- **Settings:** population 30, 50 generations, mutation rate 0.1
+- **Parallel version:** fitness evaluation through `multiprocessing.Pool`
+- **Baseline:** greedy allocation that uses solar first, then wind, then hydro
 
 ## Results
 
-| Model | Library | R² | MAE | RMSE |
-|---|---|---|---|---|
-| **Linear Regression** | scikit-learn | **0.716** | 0.0209 | 0.0260 |
-| **Linear Regression** | PySpark | **0.716** | 0.0209 | 0.0260 |
-| Random Forest (100 trees) | scikit-learn | 0.598 | 0.0253 | 0.0310 |
-| Random Forest (100 trees) | PySpark | 0.205 | 0.0352 | 0.0436 |
+Averages over the 24 hours:
 
-## What I learned
+| Method | Average fitness (lower is better) | Average runtime |
+|---|---|---|
+| Serial GA | 167,020 | 2.60 s |
+| Parallel GA | 167,020 | 5.71 s |
+| Greedy baseline | **166,677** | not measured |
 
-- **The simpler model won.** Linear Regression beat Random Forest, which suggests the relationship is mostly linear.
-- **Library defaults matter.** PySpark limits trees to a depth of 5 by default, while scikit-learn lets them grow fully. That likely explains most of the gap between the two Random Forests.
+## What we learned
+
+- **Parallel was slower.** It took about 2.2 times as long as the serial version. Each fitness evaluation is very cheap, and the code creates a new process pool every generation, so the overhead most likely outweighs the gain.
+- **Greedy scored slightly better** (about 0.2%) in every hour. In this dataset total demand is higher than total supply in every hour, so the shortage penalty makes up most of the score and leaves the GA little to optimise.
 
 ## Limitations
 
-- The outlier step removed about 40% of the rows, and the test set was also taken from the filtered data. Scores on unfiltered data may differ.
-- The models were not tuned or cross-validated.
+- The greedy runtime shown in the notebook is a placeholder (half the parallel GA's time), not a measurement.
+- Availability, cost and loss factors are averaged across nodes, and distance is not used.
+
+## Possible improvements
+
+- Reuse one process pool, and test with larger populations
+- Time the greedy method properly
+- Test on data where supply can meet demand
 
 ## How to run
 
-1. `pip install pandas numpy matplotlib seaborn scikit-learn pyspark jupyter`
-2. Open `MLPC indi/Flood prediction.ipynb`
-3. Change the CSV path to your own copy of the data (it currently points to Google Drive)
+1. `pip install numpy pandas matplotlib seaborn psutil jupyter`
+2. Open `MLPC group/MLPCGROUPASSG.ipynb`
+3. Change the path in the "Load Dataset" cell to `Dataset/smart_grid_dataset_full.csv` (it currently points to a Google Colab path)
 4. Run all cells
